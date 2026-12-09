@@ -10,6 +10,7 @@ from google.genai import errors
 
 from agent import NUM_QUESTIONS, QuotaExhausted, run_audit
 from site_check import normalize_url
+from usage_events import track
 
 # Google's free tier allows about 20 requests per model per day, and each live run uses 3,
 # so the whole app shares a small daily cap that leaves room for retries.
@@ -19,6 +20,9 @@ ACCENT = "#2a78d6"  # the brand being audited
 MUTED = "#a3a19a"  # its competitors
 
 st.set_page_config(page_title="AI Visibility Agent", page_icon="📡")
+if not st.session_state.get("ga4_opened"):
+    st.session_state.ga4_opened = True
+    track("app_opened", "ai_visibility_agent")
 
 
 @st.cache_resource
@@ -216,11 +220,13 @@ with live_tab:
             st.warning("Today's free audits are all used up. They reset at midnight Pacific time. Meanwhile, the Showcase tab has full sample results.")
         else:
             live_run_counter()["runs"] += 1
+            track("visibility_run_started", "ai_visibility_agent")
             try:
                 with st.status("The agent is working...", expanded=True) as status:
                     result = run_audit(api_key, brand.strip(), url, category.strip(), competitors, on_step=st.write)
                     status.update(label="Done", state="complete", expanded=False)
                 st.session_state.live_result = result
+                track("visibility_run_completed", "ai_visibility_agent")
             except QuotaExhausted:
                 st.warning(
                     "Google's free daily allowance for this demo has run out. It resets at midnight Pacific time. "
